@@ -1,0 +1,47 @@
+name: Patch Amethyst IPA (No Mac)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: "Direct URL to a base Amethyst .ipa"
+        required: true
+        type: string
+
+jobs:
+  repack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y unzip zip python3 openjdk-8-jdk
+
+      - name: Download base IPA
+        run: curl -fL "${{ inputs.ipa_url }}" -o base.ipa
+
+      - name: Unpack and inspect
+        run: |
+          mkdir -p work
+          unzip -q base.ipa -d work
+          find work/Payload -maxdepth 4 -iname "*amethyst*" -o -iname "*.jar"
+
+      # Replace this step with your actual NarratorDummy injection:
+      # - If it's inside a JAR: use `jar uf` / `zip` to add NarratorDummy.class
+      # - If you're replacing a bundled mod/library: overwrite the exact path in work/Payload/
+      - name: Inject NarratorDummy (placeholder)
+        run: |
+          echo "Wire your NarratorDummy class/JAR injection here"
+          ls -la work/Payload
+
+      - name: Repack IPA
+        run: |
+          cd work
+          zip -qry ../patched.ipa Payload
+
+      - name: Upload patched IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Amethyst-NarratorDummy-ipa
+          path: patched.ipa
