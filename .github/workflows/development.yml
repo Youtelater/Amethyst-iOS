@@ -10,6 +10,10 @@ on:
       - 'l10n_main'
   workflow_dispatch:
 
+concurrency:
+  group: amethyst-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Development build
@@ -21,6 +25,14 @@ jobs:
 
     runs-on: macos-latest
     steps:
+      - name: Runner heartbeat (proof of life)
+        run: |
+          echo "Runner started at: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "Host: $(hostname) | Arch: $(uname -m)"
+          sw_vers || true
+          xcrun --sdk iphoneos --show-sdk-path 2>&1 || true
+          /usr/libexec/java_home -V 2>&1 || true
+
       - name: Remove work folders
         run: |
           echo "before"
