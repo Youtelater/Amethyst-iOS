@@ -1,13 +1,9 @@
 name: Development build
 
+# Manual only: GitHub's hosted macOS runners are short of capacity, so
+# automatic builds run on Ubuntu in linux-build.yml. Run this workflow by hand
+# when a runner is available to build the full app from source.
 on:
-  pull_request:
-    branches-ignore:
-      - 'l10n_main'
-    types: [opened, reopened, synchronize]
-  push:
-    branches-ignore:
-      - 'l10n_main'
   workflow_dispatch:
 
 permissions:

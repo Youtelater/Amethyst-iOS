@@ -1,0 +1,96 @@
+name: Development build (no Mac)
+
+# Builds an installable IPA on a free Ubuntu runner while GitHub's macOS
+# runners are short of capacity. The launcher and agent jars are compiled from
+# this repository; the rest of the app comes from the base IPA stored in the
+# base-ipa release (upstream main build f98c4133, the parent of this fork).
+# The macOS workflow ("Development build") still builds everything from source
+# when a runner is available.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    name: Build IPA (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '8'
+
+      - name: Build Java jars
+        run: |
+          set -euo pipefail
+          # PojavLauncher.java references com.apple.eawt.Application, which only
+          # exists in the macOS JDK. Compile a stub outside launcher.jar so the
+          # launcher sources compile on Linux; the reference is inside a
+          # try/catch at runtime, so the stub is not shipped.
+          mkdir -p "$RUNNER_TEMP/stubs/com/apple/eawt" "$RUNNER_TEMP/stub-classes"
+          cat > "$RUNNER_TEMP/stubs/com/apple/eawt/Application.java" <<'EOF'
+          package com.apple.eawt;
+          public class Application {
+              public static Application getApplication() { return null; }
+          }
+          EOF
+          javac -d "$RUNNER_TEMP/stub-classes" "$RUNNER_TEMP/stubs/com/apple/eawt/Application.java"
+          make -C JavaApp clean
+          make -C JavaApp -j"$(nproc)" \
+            BOOTJDK="$JAVA_HOME/bin" \
+            JCFLAGS="-cp \"src/launcher:src/lwjgl:src/patchjna_agent:libs/caciocavallo/*:libs/caciocavallo17/*:libs/lwjgl/*:libs/others/*:$RUNNER_TEMP/stub-classes\" -XDignore.symbol.file"
+          test -f JavaApp/build/launcher.jar
+          test -f JavaApp/build/patchjna_agent.jar
+          if unzip -Z1 JavaApp/build/launcher.jar | grep -qi 'com/mojang/text2speech/'; then
+            echo "launcher.jar still has narrator stub classes" >&2
+            exit 1
+          fi
+          unzip -Z1 JavaApp/build/patchjna_agent.jar | grep -q 'NarratorPlatform.class'
+
+      - name: Get base IPA
+        run: |
+          set -euo pipefail
+          mkdir -p build-out
+          curl -fsSL --retry 3 -o build-out/base-ipa.zip \
+            "https://github.com/${{ github.repository }}/releases/download/base-ipa/org.angelauramc.amethyst-ios.ipa.zip"
+          unzip -q -o build-out/base-ipa.zip -d build-out
+          ls -lh build-out/*.ipa
+
+      - name: Repack IPA
+        run: |
+          set -euo pipefail
+          python3 tools/repack_ipa.py \
+            --base build-out/org.angelauramc.amethyst-1.0-ios.ipa \
+            --launcher JavaApp/build/launcher.jar \
+            --agent JavaApp/build/patchjna_agent.jar \
+            --output build-out/Amethyst-iOS-1.0-ios-patched.ipa
+          unzip -tq build-out/Amethyst-iOS-1.0-ios-patched.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Amethyst-iOS-patched-ipa
+          path: build-out/Amethyst-iOS-1.0-ios-patched.ipa
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish IPA to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view dev-build -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create dev-build -R "$GITHUB_REPOSITORY" --prerelease \
+              --title "Development build" \
+              --notes "IPA built automatically from main. Base IPA: upstream build f98c4133. libs/launcher.jar and libs/patchjna_agent.jar are compiled from this repository. The macOS workflow (Development build) builds everything from source when a macOS runner is available."
+          gh release upload dev-build -R "$GITHUB_REPOSITORY" --clobber build-out/Amethyst-iOS-1.0-ios-patched.ipa
