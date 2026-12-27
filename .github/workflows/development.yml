@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     name: Development build
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
