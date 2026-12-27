@@ -253,13 +253,13 @@ public final class Tools {
     }
 
     public static void preProcessLibraries(DependentLibrary[] libraries) {
-        // Ignore some libraries since they are unsupported (jinput, text2speech) or unused (LWJGL)
-        // Support for text2speech is not planned, so skip it for now.
+        // Ignore libraries that are unused on iOS (JNA platform, LWJGL, twitch).
+        // Keep com.mojang:text2speech on the game classpath: the launcher no longer
+        // ships stub narrator classes, so mods see the real Mojang API. The JNA agent
+        // makes the real narrator pick its silent unsupported-platform backend.
         for (int i = 0; i < libraries.length; i++) {
             DependentLibrary libItem = libraries[i];
-            if (libItem.name.startsWith("com.mojang:text2speech") ||
-                //libItem.name.startsWith("net.java.jinput") ||
-                libItem.name.startsWith("net.java.dev.jna:platform:") ||
+            if (libItem.name.startsWith("net.java.dev.jna:platform:") ||
                 libItem.name.startsWith("org.lwjgl") ||
                 libItem.name.startsWith("tv.twitch")) {
                     libItem._skip = true;
