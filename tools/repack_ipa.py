@@ -45,14 +45,14 @@ def main():
     jars = {}
     for rel, path in jar_paths.items():
         with open(path, "rb") as f:
-           "jars[rel] = f.read()
+            jars[rel] = f.read()
 
     with zipfile.ZipFile(base) as z:
         try:
             seal_bytes = z.read(SEAL)
         except KeyError:
             die("base IPA has no " + SEAL)
-    seal = plistlib.loads(.seal_bytes)
+    seal = plistlib.loads(seal_bytes)
 
     with tempfile.TemporaryDirectory() as tmp:
         for rel, data in jars.items():
