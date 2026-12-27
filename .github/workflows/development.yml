@@ -13,10 +13,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: amethyst-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Development build

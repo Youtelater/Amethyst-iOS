@@ -1,8 +1,6 @@
 name: Runner ping
 
-on:
-  workflow_dispatch:
-  push:
+on: [workflow_dispatch]
 
 jobs:
   ping:
