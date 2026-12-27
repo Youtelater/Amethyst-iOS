@@ -23,7 +23,7 @@ jobs:
           - platform: 2
             platform_name: ios
 
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - name: Runner heartbeat (proof of life)
         run: |
