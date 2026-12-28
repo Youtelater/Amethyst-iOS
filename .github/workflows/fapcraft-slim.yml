@@ -1,0 +1,44 @@
+name: Build Fapcraft slim jar
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fapcraft-slim.yml'
+      - 'tools/patch_fapcraft_slim.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: whatimdoingwithmylife-sudo/fapcraft-fully-cleaned
+          path: fapcraft-src
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Patch source (Jenny and Ellie only, slim assets)
+        run: python3 tools/patch_fapcraft_slim.py fapcraft-src
+
+      - name: Build jar
+        working-directory: fapcraft-src
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - name: Upload jar to dev-build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp fapcraft-src/build/libs/Fapcraft-1.12.2-1.1.0.jar Fapcraft-1.12.2-1.1.0-jenny-ellie-slim.jar
+          gh release upload dev-build Fapcraft-1.12.2-1.1.0-jenny-ellie-slim.jar --repo "${{ github.repository }}" --clobber
